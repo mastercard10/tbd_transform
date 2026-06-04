@@ -1,0 +1,606 @@
+<div class="schools-directory">
+    <div class="search-container" style="display: none">
+        <div class="search-filters">
+            <input type="text" id="school-search" placeholder="Rechercher (nom, ville, région)..." />
+            <select id="region-filter"><option value="">Toutes les régions</option></select>
+            <select id="inspection-filter"><option value="">Toutes les inspections</option></select>
+            <select id="type-filter"><option value="">Tous les cycles</option></select> 
+            <select id="statut-filter"><option value="">Tous les statuts</option></select>
+        </div>
+        <div class="results-info">
+          <span id="results-count"></span>
+          <button id="reset-btn" type="button" class="btn-secondary">
+                Réinitialiser les filtres
+            </button>
+          <button id="export-btn" class="export-btn">
+            <i class="fas fa-download"></i> Exporter
+          </button>
+        </div>
+    </div>
+    
+    <div class="schools-table-container" style="display: none">
+        <table id="schools-table" class="schools-table">
+            <thead>
+                <tr>
+                    <th data-sort="nom_etablissement">Nom établissement</th>
+                    <th data-sort="code_administratif">Code administratif</th>
+                    <th data-sort="libelle_type_systeme">Type</th>
+                    <th data-sort="dre">Région (DRE)</th>
+                    <th data-sort="inspection">Inspection</th>
+                    <th data-sort="commune">Commune</th>
+                    <th data-sort="ville_village_quartier">Localité</th>
+                    <th data-sort="libelle_type_statut_etab">Statut</th>
+                </tr>
+            </thead>
+            <tbody id="schools-table-body"></tbody>
+        </table>
+        <div id="no-results" class="no-results" style="display: none">
+            <p>Aucun établissement trouvé avec les critères sélectionnés.</p>
+        </div>
+    </div>
+
+    <div class="pagination" style="display: none">
+        <button id="prev-page" disabled><i class="fas fa-chevron-left"></i></button>
+        <span id="page-info">Page 1 sur 1</span>
+        <button id="next-page" disabled><i class="fas fa-chevron-right"></i></button>
+        <select id="page-size">
+            <option value="10">10</option>
+            <option value="20" selected>20</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+        </select>
+    </div>
+
+    <div id="loading" class="loading">
+        <div class="spinner"></div>
+        <span>Chargement des données...</span>
+    </div>
+    
+
+    <div id="school-modal" class="school-modal" style="display: none">
+        <div class="modal-overlay"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title-group">
+                    <h2 id="modal-school-name">Détails de l'école</h2>
+                    <span id="modal-badge-type" class="header-badge">Type</span>
+                </div>
+                <button class="modal-close">&times;</button>
+            </div>
+            
+            <div class="modal-body">
+                <div class="modal-layout">
+                    <div class="modal-infos">
+                        <div class="info-card">
+                            <h3><i class="fas fa-school"></i> Identité</h3>
+                            <div class="detail-grid">
+                                <div><small>Code admin.</small><div id="modal-code-admin" class="val"></div></div>
+                                <div><small>Statut</small><div id="modal-statut" class="val"></div></div>
+                                <div><small>Cycle</small><div id="modal-cycle" class="val"></div></div>
+                                <div><small>Milieu</small><div id="modal-milieu" class="val"></div></div>
+                            </div>
+                        </div>
+
+                        <div class="info-card">
+                            <h3><i class="fas fa-map-marked-alt"></i> Localisation</h3>
+                            <div class="detail-list">
+                                <div class="list-item"><span>Région:</span> <strong id="modal-region"></strong></div>
+                                <div class="list-item"><span>Inspection:</span> <strong id="modal-inspection"></strong></div>
+                                <div class="list-item"><span>Préfecture:</span> <strong id="modal-prefecture"></strong></div>
+                                <div class="list-item"><span>Commune:</span> <strong id="modal-commune"></strong></div>
+                                <div class="list-item"><span>Localité:</span> <strong id="modal-localite"></strong></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="modal-map-container">
+                        <h3><i class="fas fa-location-dot"></i> Position Géographique</h3>
+                        <div id="map-container" class="map-box"></div>
+                        <div id="no-map-msg" style="display:none; text-align:center; padding: 20px; color: #777;">
+                            <i class="fas fa-map-slash" style="font-size: 2em; margin-bottom:10px;"></i><br>
+                            Coordonnées GPS non disponibles
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+<style>
+    /* Reset & Base */
+    .schools-directory { max-width: 1400px; margin: 0 auto; background: white; border-radius: 12px; box-shadow: 0 5px 20px rgba(0,0,0,0.08); padding: 20px; font-family: 'Segoe UI', sans-serif; }
+    .schools-directory * { box-sizing: border-box; }
+
+    /* Table & Badges */
+    .schools-table-container { overflow-x: auto; border: 1px solid #e0e0e0; border-radius: 8px; margin-bottom: 20px; }
+    .schools-table { width: 100%; border-collapse: collapse; min-width: 800px; }
+    .schools-table th { background: #2c3e50; color: rgb(233, 215, 215); padding: 15px; text-align: left; white-space: nowrap; cursor: pointer; position: sticky; top: 0; z-index: 10; }
+    .schools-table th:hover { background: #34495e; }
+    .schools-table td { padding: 12px 15px; border-bottom: 1px solid #eee; color: #333; }
+    .schools-table tbody tr:hover { background-color: #f1f9ff; cursor: pointer; transition: 0.2s; }
+    
+    .status-badge { padding: 4px 10px; border-radius: 15px; font-size: 0.8em; font-weight: 700; text-transform: uppercase; }
+    .status-badge.public { background: #e8f5e9; color: #2e7d32; }
+    .status-badge.prive, .status-badge.privé { background: #e3f2fd; color: #1565c0; }
+
+    /* Filtres & Pagination */
+    .search-container { background: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 15px; justify-content: space-between; }
+    .search-filters { display: flex; flex-grow: 1; }
+    .search-filters input, .search-filters select { padding: 10px; border: 1px solid #ddd; border-radius: 5px; width: 100%; margin-right: 5px;}
+    .results-info{
+        display: flex;
+        width: 100%;
+        justify-content: space-between;
+        align-items: center;
+        gap: 15px;
+        margin-left: 20px;
+     }
+    .pagination { display: flex; justify-content: center; gap: 10px; margin-top: 20px; }
+    .pagination button { padding: 8px 15px; background: #3498db; color: white; border: none; border-radius: 5px; cursor: pointer; }
+    .pagination button:disabled { background: #bdc3c7; cursor: not-allowed; }
+    .pagination select { background: #2c3e50; color: white ; width: 90px; }
+    .export-btn { background: #27ae60; color: white; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer; }
+    
+    /* MODAL DESIGN AMÉLIORÉ */
+    .school-modal { position: fixed; z-index: 99999; left: 0; top: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .modal-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); }
+    
+    .modal-content { 
+        position: relative; background: #fff; width: 100%; max-width: 900px; height: 85vh; 
+        border-radius: 12px; box-shadow: 0 25px 50px rgba(0,0,0,0.5); display: flex; flex-direction: column; overflow: hidden;
+    }
+
+    .modal-header { padding: 15px 25px; background: #2c3e50; color: white; display: flex; justify-content: space-between; align-items: center; }
+    .modal-title-group h2 { margin: 0; font-size: 1.4rem; }
+    .header-badge { background: rgba(255,255,255,0.2); padding: 6px 10px; border-radius: 4px; font-size: 0.8rem; margin-left: 10px; }
+    .modal-close { background: none; border: none; color: white; font-size: 28px; cursor: pointer; transition: 0.2s; }
+    .modal-close:hover { color: #e74c3c; transform: rotate(90deg); }
+
+    .modal-body { flex: 1; overflow-y: auto; background: #f4f6f8; padding: 25px; }
+    
+    .modal-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; height: 100%; }
+    
+    .info-card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
+    .info-card h3 { margin-top: 0; border-bottom: 2px solid #f0f0f0; padding-bottom: 10px; color: #34495e; font-size: 1.1rem; }
+    .info-card h3 i { margin-right: 8px; color: #3498db; }
+
+    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+    .detail-grid small { color: #95a5a6; display: block; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.5px; }
+    .detail-grid .val { font-weight: 600; color: #2c3e50; font-size: 1.05rem; }
+
+    .list-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f8f9fa; }
+    .list-item:last-child { border-bottom: none; }
+    .list-item span { color: #7f8c8d; }
+    .list-item strong { color: #2c3e50; text-align: right; }
+
+    /* CARTE */
+    .modal-map-container { display: flex; flex-direction: column; height: 100%; }
+    .map-box { flex: 1; min-height: 300px; border-radius: 10px; border: 4px solid white; box-shadow: 0 2px 10px rgba(0,0,0,0.1); overflow: hidden; }
+
+    /* Responsive Mobile */
+    @media (max-width: 768px) {
+        .modal-layout { grid-template-columns: 1fr; display: flex; flex-direction: column; }
+        .modal-content { height: 95vh; }
+        .modal-map-container { min-height: 300px; }
+        .search-filters { grid-template-columns: 1fr; }
+    }
+    
+    .loading, .error-message { text-align: center; padding: 40px; }
+    .spinner { width: 40px; height: 40px; border: 4px solid #f3f3f3; border-top: 4px solid #3498db; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 15px; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+</style>
+
+<script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    // Chargement FontAwesome dynamique
+    if (!document.querySelector('link[href*="font-awesome"]')) {
+        let link = document.createElement('link');
+        link.rel = 'stylesheet'; link.href = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css';
+        document.head.appendChild(link);
+    }
+</script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const UI = {
+        loading: document.getElementById('loading'),
+        filters: document.querySelector('.search-container'),
+        table: document.querySelector('.schools-table-container'),
+        pagination: document.querySelector('.pagination'),
+        error: document.getElementById('error-message'),
+        modal: document.getElementById('school-modal'),
+        tbody: document.getElementById('schools-table-body'),
+        count: document.getElementById('results-count')
+    };
+    
+    let state = {
+        data: [], filtered: [], 
+        page: 1, perPage: 20, 
+        sortCol: 'nom_etablissement', sortDir: 'asc',
+        mapInstance: null // Pour stocker l'objet Leaflet
+    };
+
+    const FILE_PATH = 'http://localhost/bookshop/wp-content/uploads/2026/02/liste-etablissement-actifs-2025-2026_new.xlsx';
+
+    // --- 1. GESTION DE LA CARTE (LEAFLET) ---
+    function initMap(lat, lng, label) {
+        const mapContainer = document.getElementById('map-container');
+        const noMapMsg = document.getElementById('no-map-msg');
+
+        // Vérification des coordonnées
+        if (!lat || !lng || isNaN(lat) || isNaN(lng)) {
+            mapContainer.style.display = 'none';
+            noMapMsg.style.display = 'block';
+            return;
+        }
+
+        mapContainer.style.display = 'block';
+        noMapMsg.style.display = 'none';
+
+        // Si une carte existe déjà, on la nettoie pour éviter les conflits
+        if (state.mapInstance) {
+            state.mapInstance.remove();
+        }
+
+        // Création de la carte
+        state.mapInstance = L.map('map-container').setView([lat, lng], 15);
+
+        // Ajout des tuiles (OpenStreetMap)
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(state.mapInstance);
+
+        // Ajout du marqueur
+        L.marker([lat, lng]).addTo(state.mapInstance)
+            .bindPopup(`<b>${label}</b>`)
+            .openPopup();
+        
+        // IMPORTANT: Leaflet a besoin de recalculer sa taille quand le modal s'ouvre
+        setTimeout(() => {
+            state.mapInstance.invalidateSize();
+        }, 300);
+    }
+
+    // --- 2. MODAL ---
+    function openModal(school) {
+        const safe = (val) => val || '-';
+        
+        // Remplissage textes
+        document.getElementById('modal-school-name').textContent = safe(school.nom_etablissement);
+        document.getElementById('modal-badge-type').textContent = safe(school.libelle_type_systeme);
+        
+        document.getElementById('modal-code-admin').textContent = safe(school.code_administratif);
+        document.getElementById('modal-statut').textContent = safe(school.libelle_type_statut_etab);
+        document.getElementById('modal-cycle').textContent = safe(school.libelle_type_systeme);
+        document.getElementById('modal-milieu').textContent = safe(school.libelle_type_milieu);
+        
+        document.getElementById('modal-region').textContent = safe(school.dre || school.region);
+        document.getElementById('modal-inspection').textContent = safe(school.inspection);
+        document.getElementById('modal-prefecture').textContent = safe(school.prefecture);
+        document.getElementById('modal-commune').textContent = safe(school.commune);
+        document.getElementById('modal-localite').textContent = safe(school.ville_village_quartier);
+
+        // Ouverture
+        UI.modal.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+
+        // Lancement carte
+        initMap(school.latitude, school.longitude, school.nom_etablissement);
+    }
+
+    function closeModal() {
+        UI.modal.style.display = 'none';
+        document.body.style.overflow = 'auto';
+    }
+
+    // Events Modal
+    UI.modal.querySelector('.modal-close').onclick = closeModal;
+    UI.modal.querySelector('.modal-overlay').onclick = closeModal;
+    document.addEventListener('keydown', e => { if(e.key === 'Escape') closeModal(); });
+
+    // --- 3. CHARGEMENT & LOGIQUE DONNÉES ---
+    async function loadData() {
+        toggleLoading(true);
+        try {
+            const resp = await fetch(FILE_PATH);
+            if (!resp.ok) throw new Error("Fichier introuvable");
+            
+            const ab = await resp.arrayBuffer();
+            const wb = XLSX.read(ab, {type:'array'});
+            const json = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {defval:''});
+            
+            if(!json.length) throw new Error("Fichier vide");
+            
+            state.data = json;
+            state.filtered = [...json];
+            
+            initFilters();
+            renderTable();
+            toggleLoading(false);
+        } catch (e) {
+            console.error(e);
+            toggleLoading(false);
+            UI.error.style.display = 'block';
+        }
+    }
+
+    function exportToExcel(dataSource, fileName) {
+        if (!dataSource || dataSource.length === 0) {
+            alert("Aucune donnée à exporter !");
+            return;
+        }
+
+        // 1. MAPPING : On transforme les données brutes en format joli pour Excel
+        // C'est ici que vous choisissez l'ordre des colonnes et leurs titres
+        const formattedData = dataSource.map(item => ({
+            "Code etablissement": item.code_etablissement || '',
+            "Nom Établissement": item.nom_etablissement || '',
+            "Code admin": item.code_administratif || '',
+            "Type": item.libelle_type_systeme || '',
+            "Statut": item.libelle_type_statut_etab || '',
+            "Région (DRE)": item.dre || item.region || '', // Gère les deux cas
+            "Inspection": item.inspection || '',
+            "Préfecture": item.prefecture || '',
+            "Commune": item.commune || '',
+            "Canton": item.canton_village_autonome || '',
+            "Localité": item.ville_village_quartier || '',
+            "Milieu": item.libelle_type_milieu || '',
+            "Latitude": item.latitude || '',
+            "Longitude": item.longitude || ''
+        }));
+
+        // 2. Création de la feuille de calcul
+        //const ws = XLSX.utils.json_to_sheet(formattedData);
+        
+        // 2. Création de la feuille de calcul
+        const ws = XLSX.utils.json_to_sheet(formattedData);
+        
+        // --- AJOUTEZ CE BLOC ICI ---
+        const range = XLSX.utils.decode_range(ws['!ref']);
+        const columnIndex = 2; // 0=A, 1=B, 2=C (votre colonne "Code admin")
+        
+        for (let R = range.s.r + 1; R <= range.e.r; ++R) { // On commence à 1 pour sauter l'entête
+            const address = XLSX.utils.encode_cell({ r: R, c: columnIndex });
+            if (!ws[address]) continue;
+            
+            // On force le type en "string" et le format de cellule en "texte"
+            ws[address].t = 's'; 
+            ws[address].z = '@'; 
+        }
+        // ---------------------------
+        
+        // Auto-ajustement des colonnes
+        const colWidths = [];
+        const keys = Object.keys(formattedData[0]);
+        
+        keys.forEach(key => {
+            let maxLength = key.length;
+            
+            formattedData.forEach(row => {
+                const value = row[key];
+                
+           //     console.log(value);
+                if (value !== null && value !== undefined) {
+                    const length = value.toString().length;
+                    maxLength = Math.max(maxLength, length);
+                }
+            });
+            
+            // Limiter la largeur (min 8, max 50)
+            colWidths.push({ wch: Math.min(Math.max(maxLength, 8), 50) });
+        });
+        
+        ws['!cols'] = colWidths;
+
+        // 4. Création du classeur (Workbook) et ajout de la feuille
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Données Écoles");
+
+        // 5. Téléchargement
+        XLSX.writeFile(wb, fileName + ".xlsx");
+    }
+    
+    document.getElementById('export-btn').addEventListener('click', function() {
+        // On utilise 'state.filtered' qui contient les données actuelles du tableau
+        const date = new Date().toISOString().slice(0,10);
+        exportToExcel(state.filtered, `ecoles-export_${date}`);
+    });
+    
+    
+    function renderTable() {
+        UI.tbody.innerHTML = '';
+        const start = (state.page - 1) * state.perPage;
+        const pageData = state.filtered.slice(start, start + state.perPage);
+
+        if(!pageData.length) {
+            document.getElementById('no-results').style.display = 'block';
+            return;
+        }
+        document.getElementById('no-results').style.display = 'none';
+
+        pageData.forEach(row => {
+            const tr = document.createElement('tr');
+            tr.onclick = () => openModal(row);
+            
+            const isPublic = (row.libelle_type_statut_etab || '').toLowerCase().includes('public');
+            
+            tr.innerHTML = `
+                <td><strong>${row.nom_etablissement || ''}</strong></td>
+                <td>${row.code_administratif || ''}</td>
+                <td>${row.libelle_type_systeme || ''}</td>
+                <td>${row.dre || row.region || ''}</td>
+                <td>${row.inspection || ''}</td>
+                <td>${row.commune || ''}</td>
+                <td>${row.ville_village_quartier || ''}</td>
+                <td>${row.libelle_type_statut_etab || ''}</td>
+            `;
+            UI.tbody.appendChild(tr);
+        });
+        
+        updatePagination();
+        UI.count.textContent = `${state.filtered.length} écoles`;
+    }
+
+    function updatePagination() {
+        const total = Math.ceil(state.filtered.length / state.perPage) || 1;
+        document.getElementById('page-info').textContent = `${state.page} / ${total}`;
+        document.getElementById('prev-page').disabled = state.page === 1;
+        document.getElementById('next-page').disabled = state.page === total;
+    }
+
+    function initFilters() {
+        const fill = (id, key) => {
+            const el = document.getElementById(id);
+            const vals = [...new Set(state.data.map(i => i[key]).filter(Boolean))].sort();
+            vals.forEach(v => el.innerHTML += `<option value="${v}">${v}</option>`);
+            el.onchange = applyFilters;
+        };
+        fill('region-filter', 'dre');
+        fill('inspection-filter', 'inspection');
+        fill('type-filter', 'libelle_type_systeme');
+        fill('statut-filter', 'libelle_type_statut_etab');
+        
+        document.getElementById('school-search').oninput = applyFilters;
+        document.getElementById('page-size').onchange = (e) => { state.perPage = +e.target.value; state.page = 1; renderTable(); };
+        
+        // Boutons pagination
+        document.getElementById('prev-page').onclick = () => { if(state.page > 1) { state.page--; renderTable(); }};
+        document.getElementById('next-page').onclick = () => { if(state.page < Math.ceil(state.filtered.length/state.perPage)) { state.page++; renderTable(); }};
+        
+        // Tri
+        document.querySelectorAll('th[data-sort]').forEach(th => {
+            th.onclick = () => {
+                const col = th.dataset.sort;
+                state.sortDir = (state.sortCol === col && state.sortDir === 'asc') ? 'desc' : 'asc';
+                state.sortCol = col;
+                
+                state.filtered.sort((a, b) => {
+                    const vA = (a[col]||'').toString().toLowerCase();
+                    const vB = (b[col]||'').toString().toLowerCase();
+                    return state.sortDir === 'asc' ? vA.localeCompare(vB) : vB.localeCompare(vA);
+                });
+                renderTable();
+            };
+        });
+        
+    }
+
+    function updateDependentFilters() {
+    const selectedRegion = document.getElementById('region-filter').value;
+    const selectedInsp = document.getElementById('inspection-filter').value;
+    const selectedType = document.getElementById('type-filter').value;
+
+    // --- 1. Filtrage des données pour les options d'Inspection ---
+    // On regarde quelles inspections existent dans la région choisie
+    const dataForInsp = selectedRegion 
+        ? state.data.filter(d => d.dre === selectedRegion)
+        : state.data;
+    renderOptions('inspection-filter', dataForInsp, 'inspection', 'Toutes les inspections', selectedInsp);
+
+    // --- 2. Filtrage des données pour les options de Cycle/Type ---
+    // On regarde quels types existent selon la région ET l'inspection choisie
+    const dataForType = state.data.filter(d => {
+        return (!selectedRegion || d.dre === selectedRegion) && 
+               (!selectedInsp || d.inspection === selectedInsp);
+    });
+    renderOptions('type-filter', dataForType, 'libelle_type_systeme', 'Tous les cycles', selectedType);
+    }
+    
+    // Fonction utilitaire pour générer le HTML des <option>
+    function renderOptions(elementId, data, field, defaultText, currentValue) {
+        const select = document.getElementById(elementId);
+        const uniqueValues = [...new Set(data.map(d => d[field]).filter(v => v))].sort();
+    
+        let html = `<option value="">${defaultText}</option>`;
+        uniqueValues.forEach(val => {
+            const selected = val === currentValue ? 'selected' : '';
+            html += `<option value="${val}" ${selected}>${val}</option>`;
+        });
+        select.innerHTML = html;
+    }
+    
+    
+    // Quand on change la Région
+    document.getElementById('region-filter').addEventListener('change', (e) => {
+        // Si on change de région, l'ancienne inspection n'est peut-être plus valide
+        // On peut choisir de la réinitialiser :
+        document.getElementById('inspection-filter').value = ""; 
+        updateDependentFilters();
+        applyFilters();
+    });
+    
+    // Quand on change l'Inspection
+    document.getElementById('inspection-filter').addEventListener('change', () => {
+        updateDependentFilters();
+        applyFilters();
+    });
+    
+    // Quand on change le Cycle/Type
+    document.getElementById('type-filter').addEventListener('change', () => {
+        applyFilters();
+    });
+    
+     // Quand on change le Cycle/Type
+    document.getElementById('school-search').addEventListener('keydown', () => {
+        resetAllFilters();
+    });
+
+
+    function applyFilters() {
+        const search = document.getElementById('school-search').value.toLowerCase();
+        const region = document.getElementById('region-filter').value;
+        const insp = document.getElementById('inspection-filter').value;
+        const type = document.getElementById('type-filter').value;
+        const statut = document.getElementById('statut-filter').value;
+
+        state.filtered = state.data.filter(d => {
+            const matchS = !search || (d.nom_etablissement+' '+d.commune).toLowerCase().includes(search);
+            return matchS &&
+                (!region || d.dre === region) &&
+                (!insp || d.inspection === insp) &&
+                (!type || d.libelle_type_systeme === type) &&
+                (!statut || d.libelle_type_statut_etab === statut);
+        });
+        
+        state.page = 1;
+        renderTable();
+    }
+    
+    function resetAllFilters() {
+        // 1. On vide la barre de recherche
+      //  document.getElementById('school-search').value = '';
+    
+        // 2. On remet tous les selects à leur valeur par défaut (vide)
+        document.getElementById('region-filter').value = '';
+        document.getElementById('inspection-filter').value = '';
+        document.getElementById('type-filter').value = '';
+        document.getElementById('statut-filter').value = '';
+    
+        // 3. On reconstruit les menus dépendants (pour qu'ils réaffichent tout)
+        updateDependentFilters();
+    
+        // 4. On relance le filtrage global (qui affichera alors state.data complet)
+        applyFilters();
+        
+        // 5. On revient à la page 1
+        state.page = 1;
+        renderTable();
+    }
+    
+    // Liaison avec le bouton
+    document.getElementById('reset-btn').addEventListener('click', resetAllFilters);
+
+    function toggleLoading(show) {
+        UI.loading.style.display = show ? 'block' : 'none';
+        UI.filters.style.display = show ? 'none' : 'flex';
+        UI.table.style.display = show ? 'none' : 'block';
+        UI.pagination.style.display = show ? 'none' : 'flex';
+    }
+
+    loadData();
+});
+</script>
